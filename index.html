@@ -44,7 +44,8 @@
   .tops:empty{display:none}
   .tm{background:#f4f8ff;border-radius:8px;padding:4px 10px 8px;margin-top:10px}
   select{font:inherit;border:0;border-bottom:1px solid var(--line);background:none;flex:1;padding:2px}
-  #weekPlan{display:none} body.weekmode #weekPlan{display:block} body.weekmode #daySheet{display:none}
+  #weekPlan,#weekSum{display:none} body.weekmode #weekPlan{display:block} body.weekmode #daySheet,body.summode #daySheet{display:none} body.summode #weekSum{display:block}
+  .bar2{height:10px;border-radius:4px;background:#eee;flex:1;overflow:hidden} .bar2 i{display:block;height:10px;border-radius:4px}
   .wp td,.wp th{border-bottom:1px solid #eee;padding:5px 4px;text-align:left;font-size:13px;vertical-align:top}
   .wp table{width:100%;border-collapse:collapse}
   .wp input,.wp select{width:100%}
@@ -132,6 +133,7 @@
 
   <div class="btns">
     <button class="main" id="today">Go to today</button>
+    <button id="sumBtn">📊 Week summary</button>
     <button id="weekBtn">📅 Plan the week</button>
     <button id="copy">Copy for Claude</button>
     <button id="print">Print this day</button>
@@ -154,6 +156,12 @@
   <h2>⏰ My key dates <span style="text-transform:none;letter-spacing:0;color:var(--muted)">(one per line, e.g. 2027-01-30 Weekend trip). Shows on the day sheet 3 days before. Stored only on this phone.</span></h2>
   <textarea id="myDates" rows="6" placeholder="2027-01-01 Appointment&#10;2027-01-08 Book tickets"></textarea>
   <div class="btns"><button class="main" id="weekDone">Done, back to today</button><button id="wPrint">Print week plan</button></div>
+</div>
+<div class="sheet wp" id="weekSum">
+  <div class="top"><button class="nav" id="sPrev">‹</button><h1 id="sTitle">Week summary</h1><button class="nav" id="sNext">›</button></div>
+  <div class="meta" id="sMeta"></div>
+  <div id="sBody"></div>
+  <div class="btns"><button class="main" id="sCopy">Copy week for Claude</button><button id="sPrint">Print summary</button><button id="sDone">Back to today</button></div>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -291,6 +299,55 @@ document.getElementById("weekDone").onclick=()=>{document.body.classList.remove(
 document.getElementById("wPrev").onclick=()=>{wStart.setDate(wStart.getDate()-7);renderWeek()};
 document.getElementById("wNext").onclick=()=>{wStart.setDate(wStart.getDate()+7);renderWeek()};
 document.getElementById("wPrint").onclick=()=>window.print();
+// ---- Week summary ----
+const HAB=[["skin_am","AM skincare + SPF",7],["protein","Protein breakfast",7],["gym","Workout",4],["cardio","Cardio / walk",6],["steps_ok","Steps",7],
+ ["water","Water",7],["study","Study (career)",6],["music","Guitar / singing",6],["parents","Called parents",7],["hobby","Art hobby / went out",2],
+ ["skin_pm","PM skincare / mask",7],["phone_morning_ok","Phone-free morning",7],["phone_bed_ok","Phone down before bed",7],["no_impulse","No impulse buy",7]];
+let sStart;
+function weekData(st){const days=[];for(let i=0;i<7;i++){const d=new Date(st);d.setDate(st.getDate()+i);const v=load(iso(d));days.push([d,v,Object.keys(v).some(k=>!k.startsWith("plan_"))]);}return days;}
+function summarise(st){
+  const days=weekData(st), logged=days.filter(x=>x[2]), n=logged.length;
+  const num=k=>logged.map(x=>parseFloat(x[1][k])).filter(x=>!isNaN(x));
+  const sum=a=>a.reduce((p,c)=>p+c,0), avg=a=>a.length?sum(a)/a.length:null;
+  const habits=HAB.map(([k,l,t])=>{const hit=logged.filter(x=>x[1][k]).length;const target=Math.max(1,Math.round(t*n/7));return {l,hit,target,p:n?Math.min(100,Math.round(100*hit/target)):null}});
+  let topSet=0,topDone=0,exSet=0,exDone=0;
+  logged.forEach(([,v])=>{[1,2,3].forEach(i=>{if(v["plan_p"+i]){topSet++;if(v["top"+i+"_done"])topDone++}});[1,2,3,4,5].forEach(i=>{if(v["x"+i]){exSet++;if(v["x"+i+"_done"])exDone++}})});
+  return {days,n,habits,study:sum(num("study_hrs")),steps:avg(num("steps")),cardio:sum(num("cardio_min")),spent:sum(num("spent")),sleep:avg(num("sleep_hrs")),
+    mood:avg(logged.map(x=>x[1].mood).filter(Boolean)),music:sum(num("music_min")),topSet,topDone,exSet,exDone,
+    wins:logged.filter(x=>x[1].win).map(x=>[x[0],x[1].win]),slips:logged.filter(x=>x[1].slip).map(x=>[x[0],x[1].slip])};
+}
+const fd=d=>d.toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short"});
+function renderSum(){
+  const e=new Date(sStart);e.setDate(e.getDate()+6);const S=summarise(sStart);
+  document.getElementById("sTitle").textContent=`${sStart.toLocaleDateString("en-IN",{day:"numeric",month:"short"})} – ${e.toLocaleDateString("en-IN",{day:"numeric",month:"short"})}`;
+  document.getElementById("sMeta").textContent=`${S.n} of 7 days filled in. Days you skipped aren't counted against you.`;
+  if(!S.n){document.getElementById("sBody").innerHTML="<p style='color:#999'>No days filled in this week yet.</p>";return;}
+  const col=p=>p>=70?"#6d9886":p>=40?"#e0a458":"#c0504d";
+  const sorted=[...S.habits].sort((a,b)=>a.p-b.p);
+  const f1=x=>x==null?"–":(Math.round(x*10)/10);
+  document.getElementById("sBody").innerHTML=`
+   <div class="two" style="margin:6px 0">
+    <div class="plan">★ <b>Study:</b> ${f1(S.study)} h<br>🚶 <b>Avg steps:</b> ${S.steps?Math.round(S.steps).toLocaleString("en-IN"):"–"}<br>🏃 <b>Cardio:</b> ${S.cardio} min<br>🎸 <b>Music:</b> ${S.music} min</div>
+    <div class="plan">😴 <b>Avg sleep:</b> ${f1(S.sleep)} h<br>🙂 <b>Avg mood:</b> ${f1(S.mood)}/5<br>₹ <b>Spent:</b> ${S.spent.toLocaleString("en-IN")} <span style="color:#777">(about 12,700/week is on pace)</span><br>🎯 <b>Top-3 done:</b> ${S.topDone}/${S.topSet} · extras ${S.exDone}/${S.exSet}</div>
+   </div>
+   <h2>Habits (hit / target for the days you filled)</h2>
+   ${sorted.map(h=>`<div class="row" style="gap:8px"><span style="width:150px;font-size:13px">${h.l}</span><div class="bar2"><i style="width:${h.p}%;background:${col(h.p)}"></i></div><span style="width:58px;text-align:right;font-size:12px">${h.hit}/${h.target}</span></div>`).join("")}
+   <h2>Wins</h2>${S.wins.map(([d,t])=>`<div style="font-size:13px">• <b>${fd(d)}:</b> ${t}</div>`).join("")||"<span style='color:#999'>—</span>"}
+   <h2>What slipped</h2>${S.slips.map(([d,t])=>`<div style="font-size:13px">• <b>${fd(d)}:</b> ${t}</div>`).join("")||"<span style='color:#999'>—</span>"}`;
+}
+function sumText(){const S=summarise(sStart);const e=new Date(sStart);e.setDate(e.getDate()+6);const f1=x=>x==null?"?":(Math.round(x*10)/10);
+  return `Here is my week from my daily tracker (${iso(sStart)} to ${iso(e)}, ${S.n}/7 days filled). My #1 goal this year is my career move (interview prep). Please give me, briefly and kindly: 3 wins, the 2 habits that slipped most and a likely reason, ONE focus for next week, and a small tweak to my plan if needed (no big changes).
+
+Study ${f1(S.study)} h | avg steps ${S.steps?Math.round(S.steps):"?"} | cardio ${S.cardio} min | music ${S.music} min | avg sleep ${f1(S.sleep)} h | avg mood ${f1(S.mood)}/5 | spent ₹${S.spent} (pace ~₹12,700/week) | top-3 done ${S.topDone}/${S.topSet} | extras ${S.exDone}/${S.exSet}
+Habits (hit/target): ${S.habits.map(h=>`${h.l} ${h.hit}/${h.target}`).join("; ")}
+Wins: ${S.wins.map(([d,t])=>`${fd(d)}: ${t}`).join(" | ")||"-"}
+Slipped: ${S.slips.map(([d,t])=>`${fd(d)}: ${t}`).join(" | ")||"-"}`;}
+document.getElementById("sumBtn").onclick=()=>{sStart=new Date(cur);sStart.setDate(cur.getDate()-((cur.getDay()+6)%7));document.body.classList.add("summode");renderSum();};
+document.getElementById("sPrev").onclick=()=>{sStart.setDate(sStart.getDate()-7);renderSum()};
+document.getElementById("sNext").onclick=()=>{sStart.setDate(sStart.getDate()+7);renderSum()};
+document.getElementById("sDone").onclick=()=>{document.body.classList.remove("summode");render();};
+document.getElementById("sPrint").onclick=()=>window.print();
+document.getElementById("sCopy").onclick=()=>{const t=sumText();navigator.clipboard.writeText(t).then(()=>toast("Copied: paste it into the Claude app"),()=>prompt("Copy this:",t));};
 const md=document.getElementById("myDates");md.value=localStorage.getItem("daily2027:mydates")||"";
 md.addEventListener("input",()=>{localStorage.setItem("daily2027:mydates",md.value);loadDue();});
 render();
