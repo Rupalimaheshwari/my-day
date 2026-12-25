@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Day</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My Day">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f3efe8">
+<style>
+  :root{--ink:#222;--muted:#777;--line:#ddd;--accent:#b5838d;--green:#6d9886;--soft:#f6ece8;--soft2:#e9f2ee}
+  *{box-sizing:border-box}
+  body{margin:0;background:#f3efe8;font:15px/1.4 -apple-system,"Helvetica Neue",Arial,sans-serif;color:var(--ink)}
+  .sheet{max-width:720px;margin:12px auto;background:#fff;border-radius:12px;padding:16px 18px}
+  .top{display:flex;align-items:center;gap:8px}
+  .top h1{font:600 20px Georgia,serif;margin:0;flex:1;text-align:center}
+  .nav{border:0;background:var(--soft);border-radius:8px;width:38px;height:34px;font-size:18px;cursor:pointer}
+  .meta{text-align:center;color:var(--muted);font-size:12px;margin:2px 0 10px}
+  .plan{background:var(--soft2);border-radius:8px;padding:8px 10px;font-size:13px}
+  .due{background:#fff4e0;border-radius:8px;padding:6px 10px;font-size:13px;margin-top:6px}
+  .due:empty{display:none}
+  h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin:12px 0 4px}
+  .row{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #f0f0f0}
+  .row label{flex:1;display:flex;align-items:center;gap:10px;cursor:pointer}
+  input[type=checkbox]{width:22px;height:22px;accent-color:var(--green);flex:none}
+  input.n{width:64px;border:0;border-bottom:1px solid var(--line);font:inherit;text-align:center;padding:2px}
+  input.t{flex:1;border:0;border-bottom:1px solid var(--line);font:inherit;padding:2px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+  .mood{display:flex;gap:6px}
+  .mood button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:16px;cursor:pointer}
+  .mood button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  textarea{width:100%;border:0;border-bottom:1px solid var(--line);font:inherit;resize:vertical;min-height:28px;padding:2px}
+  .week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:6px}
+  .wd{text-align:center;font-size:11px;color:var(--muted);cursor:pointer}
+  .wd .b{height:30px;border-radius:6px;background:#eee;display:flex;align-items:center;justify-content:center;font-weight:600;color:#fff;margin-top:2px}
+  .wd.cur .b{outline:2px solid var(--ink)}
+  .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .btns button{border:0;border-radius:8px;padding:9px 12px;background:var(--soft);cursor:pointer;font:inherit;font-size:13px}
+  .btns button.main{background:var(--green);color:#fff}
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;display:none}
+  .tops{background:var(--soft);border-radius:8px;padding:6px 10px;margin-top:6px}
+  .tops:empty{display:none}
+  .tm{background:#f4f8ff;border-radius:8px;padding:4px 10px 8px;margin-top:10px}
+  select{font:inherit;border:0;border-bottom:1px solid var(--line);background:none;flex:1;padding:2px}
+  #weekPlan{display:none} body.weekmode #weekPlan{display:block} body.weekmode #daySheet{display:none}
+  .wp td,.wp th{border-bottom:1px solid #eee;padding:5px 4px;text-align:left;font-size:13px;vertical-align:top}
+  .wp table{width:100%;border-collapse:collapse}
+  .wp input,.wp select{width:100%}
+  @media (max-width:560px){.two{grid-template-columns:1fr}.sheet{margin:0;border-radius:0}}
+  @media print{
+    @page{size:A4;margin:10mm}
+    body{background:#fff;font-size:12.5px}
+    .sheet{max-width:none;margin:0;padding:0}
+    .nav,.btns,.toast,.weekbox{display:none!important}
+    .row{padding:3px 0}
+    input[type=checkbox]{width:15px;height:15px}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
+</style>
+</head>
+<body>
+<div class="sheet" id="daySheet">
+  <div class="top">
+    <button class="nav" id="prev" aria-label="Previous day">‹</button>
+    <h1 id="title">—</h1>
+    <button class="nav" id="next" aria-label="Next day">›</button>
+  </div>
+  <div class="meta" id="meta"></div>
+  <div class="plan" id="plan"></div>
+  <div class="due" id="due"></div>
+  <div class="tops" id="tops"></div>
+
+  <div class="two">
+    <div>
+      <h2>Morning</h2>
+      <div class="row"><label><input type="checkbox" data-k="phone_morning_ok"> No phone for <span class="lvl"></span> min after waking</label></div>
+      <div class="row"><label><input type="checkbox" data-k="skin_am"> AM skincare + SPF</label></div>
+      <div class="row"><label><input type="checkbox" data-k="protein"> Protein breakfast</label><input class="n" data-k="protein_g" placeholder="g"></div>
+      <h2>Body</h2>
+      <div class="row"><label><input type="checkbox" data-k="gym"> <span id="workout">Workout</span></label></div>
+      <div class="row"><label><input type="checkbox" data-k="cardio"> Cardio / walk</label><input class="n" data-k="cardio_min" placeholder="min"></div>
+      <div class="row"><label><input type="checkbox" data-k="steps_ok"> Steps</label><input class="n" data-k="steps" placeholder="steps"></div>
+      <div class="row"><label><input type="checkbox" data-k="water"> Water 2.5 L</label></div>
+    </div>
+    <div>
+      <h2>★ Career (#1)</h2>
+      <div class="row"><label><input type="checkbox" data-k="study"> Study</label><input class="n" data-k="study_hrs" placeholder="hrs"></div>
+      <div class="row"><input class="t" data-k="study_topic" placeholder="Topic (e.g. DDIA ch 3, 2 LeetCode)"></div>
+      <h2>Joy &amp; people</h2>
+      <div class="row"><label><input type="checkbox" data-k="music"> Guitar / singing</label><input class="n" data-k="music_min" placeholder="min"></div>
+      <div class="row"><label><input type="checkbox" data-k="parents"> Called parents</label></div>
+      <div class="row"><label><input type="checkbox" data-k="hobby"> Art hobby / went out</label></div>
+      <h2>Night</h2>
+      <div class="row"><label><input type="checkbox" data-k="skin_pm"> PM skincare / mask</label></div>
+      <div class="row"><label><input type="checkbox" data-k="phone_bed_ok"> Phone down <span class="lvl"></span> min before bed</label></div>
+      <div class="row"><label><input type="checkbox" data-k="no_impulse"> No impulse buy</label>₹<input class="n" data-k="spent" placeholder="spent"></div>
+    </div>
+  </div>
+
+  <h2>Sleep &amp; mood</h2>
+  <div class="row"><span>Slept</span><input class="n" data-k="sleep_hrs" placeholder="hrs"><span style="flex:1"></span>
+    <div class="mood" id="mood"><button>1</button><button>2</button><button>3</button><button>4</button><button>5</button></div></div>
+
+  <h2>Extra today / plan changes / to-dos</h2>
+  <div class="row"><input type="checkbox" class="x" data-k="x1_done"><input class="t" data-k="x1" placeholder="e.g. Dinner with friends 8 PM"></div>
+  <div class="row"><input type="checkbox" class="x" data-k="x2_done"><input class="t" data-k="x2" placeholder="e.g. Pay electricity bill"></div>
+  <div class="row"><input type="checkbox" class="x" data-k="x3_done"><input class="t" data-k="x3" placeholder="e.g. Call driving school"></div>
+  <div class="row"><input type="checkbox" class="x" data-k="x4_done"><input class="t" data-k="x4" placeholder=""></div>
+  <div class="row"><input type="checkbox" class="x" data-k="x5_done"><input class="t" data-k="x5" placeholder=""></div>
+
+  <h2>Three lines</h2>
+  <div class="row"><span style="width:110px">Today's win</span><textarea data-k="win" rows="1"></textarea></div>
+  <div class="row"><span style="width:110px">What slipped</span><textarea data-k="slip" rows="1"></textarea></div>
+  <div class="row"><span style="width:110px">Tomorrow's focus</span><textarea data-k="focus" rows="1"></textarea></div>
+
+  <div class="tm">
+    <h2>🌙 Plan tomorrow <span id="tmDate" style="text-transform:none;letter-spacing:0;color:var(--muted)"></span></h2>
+    <div class="row"><span style="width:24px">1</span><input class="t tmi" data-t="plan_p1" placeholder="Top priority (e.g. finish DDIA ch 3)"></div>
+    <div class="row"><span style="width:24px">2</span><input class="t tmi" data-t="plan_p2" placeholder="Second priority"></div>
+    <div class="row"><span style="width:24px">3</span><input class="t tmi" data-t="plan_p3" placeholder="Third priority"></div>
+    <div class="row"><span style="width:90px">Breakfast</span><select class="tmi" data-t="plan_bf"></select></div>
+    <div class="row"><span style="width:90px">Workout</span><span id="tmWorkout" style="color:var(--muted)"></span></div>
+    <div class="row"><span style="width:90px">Clothes / bag</span><input type="checkbox" class="tmi x" data-t="plan_ready"><span style="color:var(--muted);font-size:13px">Gym clothes and office bag ready tonight</span></div>
+  </div>
+
+  <div class="weekbox">
+    <h2>This week <span style="text-transform:none;letter-spacing:0;color:var(--muted)">(% of boxes ticked · tap a day to open it)</span></h2>
+    <div class="week" id="week"></div>
+  </div>
+
+  <div class="btns">
+    <button class="main" id="today">Go to today</button>
+    <button id="weekBtn">📅 Plan the week</button>
+    <button id="copy">Copy for Claude</button>
+    <button id="print">Print this day</button>
+    <button id="blank">Print blank sheet</button>
+    <button id="backup">Download backup</button>
+    <button id="restoreBtn">Restore backup</button><input type="file" id="restore" accept=".json" hidden>
+  </div>
+</div>
+<div class="sheet wp" id="weekPlan">
+  <div class="top"><button class="nav" id="wPrev">‹</button><h1 id="wTitle">Week plan</h1><button class="nav" id="wNext">›</button></div>
+  <div class="meta">Do this on Saturday or Sunday (about 10 min). It fills in each day's sheet automatically.</div>
+  <h2>★ This week's career goal</h2>
+  <div class="row"><input class="t" id="wGoal" placeholder="e.g. DDIA ch 4 + 8 LeetCode + 1 mock"></div>
+  <h2>Day by day</h2>
+  <table><thead><tr><th style="width:70px">Day</th><th>Breakfast</th><th>Top priority</th><th>Extra / plans</th></tr></thead><tbody id="wRows"></tbody></table>
+  <h2>🛒 Groceries for these breakfasts</h2>
+  <div id="groc" style="font-size:13px"></div>
+  <h2>🥣 Sunday prep</h2>
+  <div id="prep" style="font-size:13px"></div>
+  <h2>⏰ My key dates <span style="text-transform:none;letter-spacing:0;color:var(--muted)">(one per line, e.g. 2027-01-30 Weekend trip). Shows on the day sheet 3 days before. Stored only on this phone.</span></h2>
+  <textarea id="myDates" rows="6" placeholder="2027-01-01 Appointment&#10;2027-01-08 Book tickets"></textarea>
+  <div class="btns"><button class="main" id="weekDone">Done, back to today</button><button id="wPrint">Print week plan</button></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ---- Plan data (edit here) ----
+const BED=[["2027-01-01","00:30"],["2027-01-15","00:15"],["2027-01-29","00:00"],["2027-02-12","23:45"],["2027-03-01","23:30"]];
+// Key dates live only on this phone (entered under "My key dates"), never in this file.
+let DUE=[];
+function loadDue(){const t=localStorage.getItem("daily2027:mydates")||"";
+  DUE=t.split("\n").map(l=>l.trim().match(/^(\d{4}-\d{2}-\d{2})\s+(.+)$/)).filter(Boolean).map(m=>[m[1],m[2]]);}
+loadDue();
+const HOBBY=["Air-dry clay","Travel sketchbook","Watercolour","Embroidery","Block printing","Macramé","Candles","Phone photography","Lino-cut","Pottery class","Trip junk journal","Handmade gifts"];
+function planFor(d){
+  const w=d.getDay(), m=d.getMonth(), y=d.getFullYear();
+  const extra=(y===2027&&m>=2&&m<=4&&(w===1||w===4))||(y===2027&&m>=3&&m<=4&&w===2)?" · +30 min prep at 10 PM":"";
+  const sunStudy=(y===2027&&m>=1&&m<=5)?"2.5 h":"1.5 h";
+  const satSport=Math.round((d-new Date(2027,0,9))/(7*864e5))%2===0;
+  const P={
+    1:["Gym with trainer 9–10:30","Walk 6:30 · DSA 7–8"+extra+" · Parents 8:30 · Guitar 9:30"],
+    2:["Home: core + 20 min cardio","Walk 6:30 · System design 7–8"+extra+" · Parents 8:30 · Guitar 9:30"],
+    3:["Gym with trainer 9–10:30","FREE EVENING 🎉 · Parents 8:30"],
+    4:[m>=3?"Home: yoga + core":"Rest morning (or driving lesson)","Walk 6:30 · DSA 7–8"+extra+" · Parents 8:30 · Guitar 9:30"],
+    5:["Gym with trainer 9–10:30","Walk 6:30 · Light system design 7–7:30 · Parents 8:30 · Guitar 9:30"],
+    6:[satSport?"Badminton / tennis 9:00":"Home strength / abs 9:00","Record cover 10:30 · DSA 12–1:30 · Nap 2–4 · Art: "+HOBBY[m]+" 4–6 · Go out 6:30"],
+    0:["Rest (cooking day)","Cook breakfast + week prep 9 · Lunch 12 · AI study "+sunStudy+" 2:30 · Edit video 4 · Dinner 7 · Parents 8:30 · Weekly review"]};
+  return P[w];
+}
+const BF={
+ "Overnight protein oats (~30 g)":["Oats","Milk","Protein powder","Chia seeds","Peanut butter"],
+ "Greek yogurt bowl (~25 g)":["Greek yogurt / hung curd","Nuts & seeds","Fruit / berries"],
+ "Paneer bhurji + toast (~24 g)":["Paneer 100 g","Onion, tomato","Multigrain bread"],
+ "Tofu scramble wrap (~22 g)":["Tofu 150 g","Veg","Wholewheat wraps"],
+ "Moong / besan chilla + paneer (~22 g)":["Moong dal / besan","Paneer 50 g","Curd"],
+ "Protein smoothie (~30 g)":["Milk","Protein powder","Banana","Peanut butter","Oats"],
+ "Ready boiled eggs + yogurt (~26 g)":["Ready boiled eggs ×3","Greek yogurt","Fruit"],
+ "Sprouts chaat + paneer (~19 g)":["Moong for sprouting","Paneer 50 g","Veg, lemon"]};
+const PREP={"Overnight protein oats (~30 g)":"Make oats jars","Moong / besan chilla + paneer (~22 g)":"Make chilla batter (keeps 2 days)",
+ "Sprouts chaat + paneer (~19 g)":"Soak + sprout moong","Paneer bhurji + toast (~24 g)":"Chop onion / tomato","Tofu scramble wrap (~22 g)":"Cook tofu scramble batch (keeps 3 days)",
+ "Protein smoothie (~30 g)":"Freeze banana packs","Ready boiled eggs + yogurt (~26 g)":"Buy ready boiled eggs"};
+const bfOptions='<option value="">Choose…</option>'+Object.keys(BF).map(b=>`<option>${b}</option>`).join("")+'<option>Other</option>';
+document.querySelectorAll('select[data-t="plan_bf"]').forEach(s=>s.innerHTML=bfOptions);
+// ---- Helpers ----
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const KEY="daily2027:";
+let cur=new Date(); cur.setHours(0,0,0,0);
+const load=k=>JSON.parse(localStorage.getItem(KEY+k)||"{}");
+const save=(k,v)=>localStorage.setItem(KEY+k,JSON.stringify(v));
+const toast=t=>{const e=document.getElementById("toast");e.textContent=t;e.style.display="block";setTimeout(()=>e.style.display="none",1800)};
+function bedFor(s){let b=BED[0][1];BED.forEach(([d,t])=>{if(s>=d)b=t});return b}
+function pct(v){const boxes=[...document.querySelectorAll('input[type=checkbox]:not(.x)')].map(c=>c.dataset.k);const n=boxes.filter(k=>v[k]).length;return Math.round(100*n/boxes.length)}
+
+function render(){
+  const k=iso(cur), v=load(k);
+  const tmr=new Date(cur);tmr.setDate(cur.getDate()+1);const tv=load(iso(tmr));
+  // Top 3 set last night
+  const tops=[1,2,3].filter(i=>v["plan_p"+i]);
+  document.getElementById("tops").innerHTML=(v.plan_bf?`🥣 <b>Breakfast:</b> ${v.plan_bf}<br>`:"")+(tops.length?`<b>Today's top ${tops.length}</b> (set last night):`+tops.map(i=>
+    `<div class="row" style="border:0;padding:2px 0"><label><input type="checkbox" class="x" data-top="${i}" ${v["top"+i+"_done"]?"checked":""}> ${v["plan_p"+i]}</label></div>`).join(""):"");
+  document.querySelectorAll("[data-top]").forEach(c=>c.onchange=()=>{const vv=load(k);vv["top"+c.dataset.top+"_done"]=c.checked;save(k,vv)});
+  // Plan tomorrow (stored on tomorrow's record)
+  document.getElementById("tmDate").textContent="for "+tmr.toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"short"});
+  document.getElementById("tmWorkout").textContent=planFor(tmr)[0];
+  document.querySelectorAll(".tmi").forEach(e=>{const val=tv[e.dataset.t];if(e.type==="checkbox")e.checked=!!val;else e.value=val??"";});
+  document.getElementById("title").textContent=cur.toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+  const doy=Math.floor((cur-new Date(cur.getFullYear(),0,1))/864e5)+1;
+  const lvl=v.level||15;
+  document.getElementById("meta").textContent=`Day ${doy} · Bed by ${bedFor(k)} · Screen level: ${lvl} min`;
+  document.querySelectorAll(".lvl").forEach(e=>e.textContent=lvl);
+  const [am,pm]=planFor(cur);
+  document.getElementById("workout").textContent=am;
+  document.getElementById("plan").innerHTML=`<b>Today:</b> ${am} · ${pm}`;
+  const soon=DUE.filter(([d])=>{const diff=(new Date(d+"T00:00")-cur)/864e5;return diff>=0&&diff<=3});
+  document.getElementById("due").innerHTML=soon.map(([d,t])=>`⏰ <b>${d===k?"Today":new Date(d+"T00:00").toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short"})}:</b> ${t}`).join("<br>");
+  document.querySelectorAll("[data-k]").forEach(e=>{const val=v[e.dataset.k];
+    if(e.type==="checkbox")e.checked=!!val; else e.value=val??"";});
+  document.querySelectorAll("#mood button").forEach((b,i)=>b.classList.toggle("on",v.mood===i+1));
+  // week strip (Mon-Sun)
+  const mon=new Date(cur);mon.setDate(cur.getDate()-((cur.getDay()+6)%7));
+  document.getElementById("week").innerHTML=Array.from({length:7},(_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);const dv=load(iso(d));
+    const has=Object.keys(dv).length>0, p=has?pct(dv):null, col=p==null?"#e6e6e6":p>=70?"#6d9886":p>=40?"#e0a458":"#c0504d";
+    return `<div class="wd${iso(d)===k?" cur":""}" data-d="${iso(d)}">${d.toLocaleDateString("en-IN",{weekday:"short"})}<div class="b" style="background:${col}">${p==null?"":p+"%"}</div></div>`}).join("");
+  document.querySelectorAll(".wd").forEach(e=>e.onclick=()=>{cur=new Date(e.dataset.d+"T00:00");render()});
+}
+function store(){const k=iso(cur), v=load(k);
+  document.querySelectorAll("[data-k]").forEach(e=>{v[e.dataset.k]=e.type==="checkbox"?e.checked:e.value});
+  save(k,v); render();}
+document.querySelectorAll("[data-k]").forEach(e=>e.addEventListener(e.type==="checkbox"?"change":"input",()=>{
+  const k=iso(cur), v=load(k); v[e.dataset.k]=e.type==="checkbox"?e.checked:e.value; save(k,v);
+  if(e.type==="checkbox")render();}));
+document.querySelectorAll("#mood button").forEach((b,i)=>b.onclick=()=>{const k=iso(cur),v=load(k);v.mood=i+1;save(k,v);render()});
+document.getElementById("prev").onclick=()=>{cur.setDate(cur.getDate()-1);render()};
+document.getElementById("next").onclick=()=>{cur.setDate(cur.getDate()+1);render()};
+document.getElementById("today").onclick=()=>{cur=new Date();cur.setHours(0,0,0,0);render()};
+document.getElementById("print").onclick=()=>window.print();
+document.getElementById("blank").onclick=()=>{const saved=[...document.querySelectorAll("[data-k]")].map(e=>[e,e.type==="checkbox"?e.checked:e.value]);
+  saved.forEach(([e])=>e.type==="checkbox"?e.checked=false:e.value="");document.querySelectorAll("#mood button").forEach(b=>b.classList.remove("on"));
+  window.print();render();};
+document.getElementById("copy").onclick=()=>{const v=load(iso(cur));
+  const tick=k=>v[k]?"✓":"✗";
+  const txt=`${iso(cur)}: AM skin ${tick("skin_am")}, phone-free morning ${tick("phone_morning_ok")}, protein ${v.protein_g||"?"}g, workout ${tick("gym")}, cardio ${v.cardio_min||0} min, steps ${v.steps||"?"}, water ${tick("water")}, study ${v.study_hrs||0} h (${v.study_topic||"-"}), music ${v.music_min||0} min, parents ${tick("parents")}, hobby/out ${tick("hobby")}, PM skin ${tick("skin_pm")}, phone down ${tick("phone_bed_ok")}, spent ₹${v.spent||0}, impulse-free ${tick("no_impulse")}, sleep ${v.sleep_hrs||"?"} h, mood ${v.mood||"?"}/5. Extras: ${[1,2,3,4,5].map(i=>v["x"+i]?(v["x"+i+"_done"]?"✓ ":"✗ ")+v["x"+i]:"").filter(Boolean).join("; ")||"-"}. Win: ${v.win||"-"}. Slipped: ${v.slip||"-"}. Tomorrow: ${v.focus||"-"}.`+(()=>{const t=new Date(cur);t.setDate(cur.getDate()+1);const tv=load(iso(t));return ` Plan for tomorrow: ${[tv.plan_p1,tv.plan_p2,tv.plan_p3].filter(Boolean).join(" / ")||"-"}; breakfast ${tv.plan_bf||"-"}.`})();
+  navigator.clipboard.writeText(txt).then(()=>toast("Copied: paste it into your Claude chat"),()=>prompt("Copy this:",txt));};
+document.getElementById("backup").onclick=()=>{const all={};Object.keys(localStorage).filter(k=>k.startsWith(KEY)).forEach(k=>all[k]=localStorage.getItem(k));
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(all)],{type:"application/json"}));a.download=`my-days-backup-${iso(new Date())}.json`;a.click();};
+document.getElementById("restoreBtn").onclick=()=>document.getElementById("restore").click();
+document.getElementById("restore").onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{const all=JSON.parse(t);
+  Object.entries(all).forEach(([k,v])=>{if(k.startsWith(KEY))localStorage.setItem(k,v)});toast("Backup restored");render();});};
+document.querySelectorAll(".tmi").forEach(e=>e.addEventListener(e.type==="checkbox"||e.tagName==="SELECT"?"change":"input",()=>{
+  const t=new Date(cur);t.setDate(cur.getDate()+1);const tk=iso(t),tv=load(tk);tv[e.dataset.t]=e.type==="checkbox"?e.checked:e.value;save(tk,tv);}));
+// ---- Week plan ----
+let wStart;
+function weekStartFor(d){const x=new Date(d);const wd=x.getDay();
+  // Sat/Sun -> plan next Mon-Sun; otherwise this week's Mon-Sun
+  const add=wd===6?2:wd===0?1:-(wd-1);x.setDate(x.getDate()+add);x.setHours(0,0,0,0);return x;}
+function renderWeek(){
+  const e=new Date(wStart);e.setDate(e.getDate()+6);
+  document.getElementById("wTitle").textContent=`Week of ${wStart.toLocaleDateString("en-IN",{day:"numeric",month:"short"})} – ${e.toLocaleDateString("en-IN",{day:"numeric",month:"short"})}`;
+  const wk=load("week:"+iso(wStart));document.getElementById("wGoal").value=wk.goal||"";
+  const rows=[];const groc={};const prep=new Set();
+  for(let i=0;i<7;i++){const d=new Date(wStart);d.setDate(d.getDate()+i);const k=iso(d),v=load(k);
+    rows.push(`<tr><td><b>${d.toLocaleDateString("en-IN",{weekday:"short"})}</b> ${d.getDate()}<br><span style="color:#999;font-size:11px">${planFor(d)[0]}</span></td>
+      <td><select data-d="${k}" data-f="plan_bf">${bfOptions}</select></td>
+      <td><input class="t" data-d="${k}" data-f="plan_p1" placeholder="${d.getDay()===3?"Free evening!":""}"></td>
+      <td><input class="t" data-d="${k}" data-f="x1"></td></tr>`);
+    if(v.plan_bf&&BF[v.plan_bf]){BF[v.plan_bf].forEach(g=>groc[g]=(groc[g]||0)+1);if(PREP[v.plan_bf])prep.add(PREP[v.plan_bf]);}}
+  document.getElementById("wRows").innerHTML=rows.join("");
+  document.querySelectorAll("#wRows [data-d]").forEach(el=>{const v=load(el.dataset.d);el.value=v[el.dataset.f]??"";
+    el.addEventListener(el.tagName==="SELECT"?"change":"input",()=>{const vv=load(el.dataset.d);vv[el.dataset.f]=el.value;save(el.dataset.d,vv);if(el.tagName==="SELECT")renderWeek();});});
+  const g=Object.entries(groc);
+  document.getElementById("groc").innerHTML=g.length?g.map(([n,c])=>`<label style="display:inline-flex;gap:6px;margin:3px 14px 3px 0"><input type="checkbox" class="x"> ${n}${c>1?` <span style="color:#999">(${c} days)</span>`:""}</label>`).join(""):"<span style='color:#999'>Pick breakfasts above and the list appears here.</span>";
+  document.getElementById("prep").innerHTML=prep.size?[...prep].map(t=>`<label style="display:flex;gap:6px;margin:3px 0"><input type="checkbox" class="x"> ${t}</label>`).join(""):"<span style='color:#999'>—</span>";
+}
+document.getElementById("wGoal").addEventListener("input",e=>{const k="week:"+iso(wStart),w=load(k);w.goal=e.target.value;save(k,w)});
+document.getElementById("weekBtn").onclick=()=>{wStart=weekStartFor(cur);document.body.classList.add("weekmode");renderWeek();};
+document.getElementById("weekDone").onclick=()=>{document.body.classList.remove("weekmode");render();};
+document.getElementById("wPrev").onclick=()=>{wStart.setDate(wStart.getDate()-7);renderWeek()};
+document.getElementById("wNext").onclick=()=>{wStart.setDate(wStart.getDate()+7);renderWeek()};
+document.getElementById("wPrint").onclick=()=>window.print();
+const md=document.getElementById("myDates");md.value=localStorage.getItem("daily2027:mydates")||"";
+md.addEventListener("input",()=>{localStorage.setItem("daily2027:mydates",md.value);loadDue();});
+render();
+</script>
+</body>
+</html>
